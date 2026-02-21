@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Neon Dodge: Gun Mode</title>
+<style>
+body {margin:0; background:black; font-family:Arial; overflow:hidden;}
+#menu { text-align:center; position:absolute; width:100%; top:40%; }
+button { display:block; margin:15px auto; padding:15px 40px; font-size:20px; background:transparent; color:cyan; border:2px solid cyan; cursor:pointer; transition:0.3s; }
+button:hover { background:cyan; color:black; box-shadow:0 0 20px cyan; }
+#game { display:none; }
+canvas { display:block; background:black; }
+
+/* Мобільні кнопки */
+#mobileControls {
+    position:absolute;
+    bottom:10px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:10px;
+}
+.mobile-btn {
+    width:60px;
+    height:60px;
+    background:rgba(0,255,255,0.25);
+    border:2px solid cyan;
+    border-radius:10px;
+    font-size:18px;
+    color:white;
+}
+#fireBtn {
+    position:absolute;
+    bottom:10px;
+    right:10px;
+    width:70px;
+    height:70px;
+    background:rgba(255,255,0,0.25);
+    border:2px solid yellow;
+    border-radius:50%;
+    font-size:18px;
+    color:white;
+}
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>Neon Dodge</h1>
+<button onclick="startGame()">Старт</button>
+<button onclick="exitGame()">Вихід</button>
+</div>
+
+<div id="game">
+<canvas id="gameCanvas"></canvas>
+
+<!-- Мобільне керування -->
+<div id="mobileControls">
+    <button class="mobile-btn" id="upBtn">↑</button>
+    <button class="mobile-btn" id="leftBtn">←</button>
+    <button class="mobile-btn" id="downBtn">↓</button>
+    <button class="mobile-btn" id="rightBtn">→</button>
+</div>
+<button id="fireBtn">FIRE</button>
+
+</div>
+
+<script>
+let canvas, ctx, gameInterval;
+let player, enemies, bullets;
+let keys = {};
+let score = 0;
+let gunUnlocked = false;
+let autoScoreInterval;
+
+function startGame() {
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("game").style.display = "block";
+
+    canvas = document.getElementById("gameCanvas");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    ctx = canvas.getContext("2d");
+
+    player = { x:100, y:100, size:50, speed:8 };
+    enemies = [];
+    bullets = [];
+
+    spawnEnemy();
+    setInterval(spawnEnemy, 2000);
+
+    autoScoreInterval = setInterval(() => {
+        score += 1;
+        if (!gunUnlocked && score >= 20) {
+            gunUnlocked = true;
+            alert("Пушка доступна назавжди! Стріляй пробілом або кнопкою!");
+        }
+    }, 500);
+
+    gameInterval = setInterval(gameLoop, 16);
+}
+
+// Спавн ворогів
+function spawnEnemy() {
+    enemies.push({
+        x: Math.random()*(canvas.width-50),
+        y: Math.random()*(canvas.height-50),
+        size:50,
+        dx:(Math.random()*4-2),
+        dy:(Math.random()*4-2)
+    });
+}
+
+function gameLoop() {
+    // Рух гравця
+    if (keys["up"]) player.y -= player.speed;
+    if (keys["down"]) player.y += player.speed;
+    if (keys["left"]) player.x -= player.speed;
+    if (keys["right"]) player.x += player.speed;
+
+    // межі
+    player.x = Math.max(0, Math.min(canvas.width-player.size, player.x));
+    player.y = Math.max(0, Math.min(canvas.height-player.size, player.y));
+
+    // очищення
+    ctx.fillStyle="black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // малюємо гравця
+    ctx.fillStyle="cyan";
+    ctx.shadowColor="cyan";
+    ctx.shadowBlur=20;
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+    ctx.shadowBlur=0;
+
+    // вороги
+    enemies.forEach((e,i) => {
+        e.x += e.dx; e.y += e.dy;
+        if (e.x < 0 || e.x+e.size>canvas.width) e.dx=-e.dx;
+        if (e.y < 0 || e.y+e.size>canvas.height) e.dy=-e.dy;
+
+        ctx.fillStyle="red";
+        ctx.shadowColor="red";
+        ctx.shadowBlur=15;
+        ctx.fillRect(e.x,e.y,e.size,e.size);
+        ctx.shadowBlur=0;
+
+        // колізія
+        if (player.x < e.x+e.size && player.x+player.size > e.x &&
+            player.y < e.y+e.size && player.y+player.size > e.y) {
+            alert("Гру завершено! Score: " + score);
+            exitGame();
+        }
+    });
+
+    // стріли
+    bullets.forEach((b,i) => {
+        b.y -= b.speed;
+        ctx.fillStyle="yellow";
+        ctx.shadowColor="yellow";
+        ctx.shadowBlur=10;
+        ctx.fillRect(b.x,b.y,b.width,b.height);
+        ctx.shadowBlur=0;
+
+        enemies.forEach((e,j) => {
+            if (b.x < e.x+e.size && b.x+b.width>e.x &&
+                b.y < e.y+e.size && b.y+b.height>e.y) {
+                enemies.splice(j,1);
+                bullets.splice(i,1);
+                score += 5;
+            }
+        });
+
+        if (b.y < 0) bullets.splice(i,1);
+    });
+
+    ctx.fillStyle="white";
+    ctx.font="24px Arial";
+    ctx.fillText("Score: " + score, 20, 30);
+}
+
+// Клавіатура
+document.addEventListener("keydown", e => {
+    if (e.key==="ArrowUp") keys["up"]=true;
+    if (e.key==="ArrowDown") keys["down"]=true;
+    if (e.key==="ArrowLeft") keys["left"]=true;
+    if (e.key==="ArrowRight") keys["right"]=true;
+    if (e.key===" " && gunUnlocked) shootBullet();
+});
+document.addEventListener("keyup", e => {
+    if (e.key==="ArrowUp") keys["up"]=false;
+    if (e.key==="ArrowDown") keys["down"]=false;
+    if (e.key==="ArrowLeft") keys["left"]=false;
+    if (e.key==="ArrowRight") keys["right"]=false;
+});
+
+// Мобільні кнопки
+document.getElementById("upBtn").addEventListener("touchstart",()=>keys["up"]=true);
+document.getElementById("upBtn").addEventListener("touchend",()=>keys["up"]=false);
+document.getElementById("downBtn").addEventListener("touchstart",()=>keys["down"]=true);
+document.getElementById("downBtn").addEventListener("touchend",()=>keys["down"]=false);
+document.getElementById("leftBtn").addEventListener("touchstart",()=>keys["left"]=true);
+document.getElementById("leftBtn").addEventListener("touchend",()=>keys["left"]=false);
+document.getElementById("rightBtn").addEventListener("touchstart",()=>keys["right"]=true);
+document.getElementById("rightBtn").addEventListener("touchend",()=>keys["right"]=false);
+
+// Кнопка стрільби
+document.getElementById("fireBtn").addEventListener("touchstart",()=> {
+    if (gunUnlocked) shootBullet();
+});
+
+function shootBullet() {
+    bullets.push({
+        x: player.x + player.size/2 - 5,
+        y: player.y,
+        width:10,
+        height:20,
+        speed:12
+    });
+}
+
+function exitGame() {
+    document.getElementById("game").style.display="none";
+    document.getElementById("menu").style.display="block";
+    clearInterval(gameInterval);
+    clearInterval(autoScoreInterval);
+    enemies=[]; bullets=[];
+    keys={}; score=0; gunUnlocked=false;
+}
+
+window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
